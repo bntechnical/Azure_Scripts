@@ -1,20 +1,17 @@
-# Entra ID PAM Risk Dashboard
+# Azure Identity & PAM Scripts
 
-A PowerShell script that uses the Microsoft Graph API to surface privileged access risks in a Microsoft Entra ID tenant. Designed for security engineers, IT administrators, and anyone building hands-on experience with Identity and Access Management (IAM) concepts.
+A collection of PowerShell scripts for auditing and monitoring privileged access in Microsoft Entra ID using the Microsoft Graph API. Designed for security engineers, IT administrators, and anyone building hands-on experience with Identity and Access Management (IAM) and Privileged Access Management (PAM) concepts.
 
-## What It Does
+## Scripts
 
-The dashboard queries your Entra ID tenant and reports on five key risk areas:
-
-| Section | Description |
+| Script | Description |
 |---|---|
-| 1. Privileged Role Assignments | Users, guests, and service principals assigned to high-risk directory roles |
-| 2. Accounts Without MFA | Accounts with no MFA method registered |
-| 3. Guest Accounts with Elevated Access | External users in privileged roles and full guest inventory |
-| 4. Service Principals with Privileged Roles | Application identities assigned to admin roles |
-| 5. Conditional Access Policy Overview | Policy inventory with state and risk flagging |
+| [EntraID-PAM-Dashboard](#entra-id-pam-risk-dashboard) | Broad privileged access risk assessment across five key areas |
+| [EntraID-RoleChangeMonitor](#entra-id-role-assignment-change-monitor) | Audit log monitor for role assignment changes within a configurable lookback window |
 
 ## Requirements
+
+All scripts share the following base requirements:
 
 - PowerShell 7+
 - Microsoft Graph PowerShell SDK
@@ -26,18 +23,32 @@ The dashboard queries your Entra ID tenant and reports on five key risk areas:
 Install-Module Microsoft.Graph -Scope CurrentUser
 ```
 
-### Required Graph Scopes
+---
 
-The script will request the following permissions on first run:
+## Entra ID PAM Risk Dashboard
+
+A point-in-time risk assessment that queries your Entra ID tenant and reports on five key risk areas.
+
+### What It Does
+
+| Section | Description |
+|---|---|
+| 1. Privileged Role Assignments | Users, guests, and service principals assigned to high-risk directory roles |
+| 2. Accounts Without MFA | Accounts with no MFA method registered |
+| 3. Guest Accounts with Elevated Access | External users in privileged roles and full guest inventory |
+| 4. Service Principals with Privileged Roles | Application identities assigned to admin roles |
+| 5. Conditional Access Policy Overview | Policy inventory with state and risk flagging |
+
+### Required Graph Scopes
 
 - `Directory.Read.All`
 - `AuditLog.Read.All`
 - `Policy.Read.All`
 - `UserAuthenticationMethod.Read.All`
 
-## Usage
+### Usage
 
-### Standard — Personal or Small Tenant (Mac/Windows)
+**Standard — Personal or Small Tenant (Mac/Windows)**
 
 Uses interactive browser-based authentication and checks MFA for all users:
 
@@ -45,9 +56,9 @@ Uses interactive browser-based authentication and checks MFA for all users:
 ./EntraID-PAM-Dashboard.ps1
 ```
 
-### Large or Work Tenant — Azure CLI / Headless Environment
+**Large or Work Tenant — Azure CLI / Headless Environment**
 
-Uses device code authentication (no browser required) and limits MFA checks to privileged users only to avoid long execution times on large tenants:
+Uses device code authentication and limits MFA checks to privileged users only:
 
 ```powershell
 ./EntraID-PAM-Dashboard.ps1 -DeviceAuth -PrivilegedOnlyMFA
@@ -60,7 +71,7 @@ Uses device code authentication (no browser required) and limits MFA checks to p
 | `-DeviceAuth` | Switch | Use device code authentication instead of interactive browser login |
 | `-PrivilegedOnlyMFA` | Switch | Limit MFA checks to privileged users only (recommended for large tenants) |
 
-## Example Output
+### Example Output
 
 ```
 Connected as admin@contoso.com
@@ -98,25 +109,18 @@ Policy: Require MFA for Admins
 
 Policy: Block Legacy Authentication
   State    : REPORT ONLY
-  ...
 ```
 
-## Risk Indicators
-
-The dashboard uses color-coded output to draw attention to findings:
+### Risk Indicators
 
 - 🟢 **Green** — No issues found, policy enabled
 - 🔴 **Red** — Risk identified, policy disabled, or WARNING condition
-- 🟡 **Yellow** — Section headers, report-only policies (enforcing but not blocking)
+- 🟡 **Yellow** — Section headers, report-only policies
 - ⚪ **White** — Informational output
 
-## Notes on Licensing
+### Customizing High-Risk Roles
 
-Some Microsoft Graph endpoints require an **Entra ID P1 or P2 license**. This script is designed to work without a premium license by using endpoints available in all Entra ID tiers. If you encounter a `403 Forbidden` error referencing a premium license requirement, check the [Microsoft Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference) for the affected endpoint.
-
-## Customizing High-Risk Roles
-
-The list of roles considered high-risk is defined near the top of the script and can be adjusted to match your organization's requirements:
+The list of roles considered high-risk is defined near the top of the script:
 
 ```powershell
 $highRiskRoles = @(
@@ -132,9 +136,11 @@ $highRiskRoles = @(
 )
 ```
 
-Add or remove roles from this list to adjust the scope of the assessment.
+### Notes on Licensing
 
-## Roadmap
+Some Microsoft Graph endpoints require an **Entra ID P1 or P2 license**. This script is designed to work without a premium license. If you encounter a `403 Forbidden` error referencing a premium license requirement, check the [Microsoft Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference).
+
+### Roadmap
 
 - [ ] HTML report export
 - [ ] Scheduled execution via launchd (Mac) or Task Scheduler (Windows)
@@ -142,9 +148,119 @@ Add or remove roles from this list to adjust the scope of the assessment.
 - [ ] Stale account detection (last sign-in based)
 - [ ] CSV export option
 
+---
+
+## Entra ID Role Assignment Change Monitor
+
+A time-based audit tool that queries the Entra ID Audit Log for privileged role assignment changes within a configurable lookback window.
+
+### What It Does
+
+- Who was **added to** or **removed from** a privileged role
+- Which role was affected
+- Who initiated the change (human or automated/app)
+- Whether the action succeeded or failed
+- Optional CSV export for audit trail purposes
+
+### Required Graph Scopes
+
+- `Directory.Read.All`
+- `AuditLog.Read.All`
+
+### Usage
+
+**Default — Last 7 Days, CLI Output Only**
+
+```powershell
+./EntraID-RoleChangeMonitor.ps1
+```
+
+**Custom Lookback Window**
+
+```powershell
+./EntraID-RoleChangeMonitor.ps1 -DaysBack 30
+```
+
+**Export Results to CSV**
+
+```powershell
+./EntraID-RoleChangeMonitor.ps1 -ExportCSV
+```
+
+**Custom Window with CSV Export**
+
+```powershell
+./EntraID-RoleChangeMonitor.ps1 -DaysBack 30 -ExportCSV
+```
+
+### Parameters
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `-DaysBack` | Int | 7 | How many days back to search the audit log |
+| `-ExportCSV` | Switch | Off | Export results to a timestamped CSV file |
+
+### Example Output
+
+```
+Connected as admin@contoso.com
+========================================
+   Entra ID Role Change Monitor
+   Tenant: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+   Lookback: Last 7 day(s)
+   Run Date: 2026-03-04 10:52:26
+========================================
+
+SECTION 1: Role Assignment Changes (Last 7 Days)
+----------------------------------------------------------
+Querying audit log...
+Found 2 role change event(s):
+
+[2026-03-04 15:16:19] REMOVED | User: brian@contoso.com | Role: Helpdesk Administrator | By: brian@contoso.com | Result: success
+[2026-03-04 15:15:26] ADDED   | User: brian@contoso.com | Role: Helpdesk Administrator | By: brian@contoso.com | Result: success
+
+CSV exported to: /Users/brian/Repos/Azure/EntraID-RoleChanges-20260304-105226.csv
+
+========================================
+   Monitor Complete
+   2026-03-04 10:52:26
+========================================
+```
+
+### Color Coding
+
+| Color | Meaning |
+|---|---|
+| 🟡 Yellow | Role assignment ADDED — review for legitimacy |
+| 🔴 Red | Role assignment REMOVED — verify it was intentional |
+| ⚫ Gray | Timestamp |
+| 🔵 Cyan | Informational / script status |
+
+### CSV Output
+
+When `-ExportCSV` is used, a timestamped CSV is saved to the same directory as the script with the following columns:
+
+| Column | Description |
+|---|---|
+| Timestamp | When the change occurred (UTC) |
+| Action | ADDED or REMOVED |
+| TargetUser | UPN or display name of the affected account |
+| Role | Name of the role that was assigned or removed |
+| InitiatedBy | UPN of the user or name of the app that made the change |
+| Result | success or failure |
+
+### Roadmap
+
+- [ ] Filter by specific role names
+- [ ] Alert on changes initiated outside business hours
+- [ ] HTML report export
+- [ ] Azure Automation Runbook support
+
+---
+
 ## Author
 
-Brian Nelson  
+Brian Nelson
 [bntechnical.io](https://bntechnical.io)
 
 ## License
